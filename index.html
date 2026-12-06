@@ -80,6 +80,17 @@ header { display: grid; gap: 6px; }
 .mine { font: 500 11px var(--body); background: var(--frame); color: #221b29; padding: 0 6px; border-radius: 4px; letter-spacing: 0; }
 .empty { color: var(--muted); padding: 32px 16px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; grid-column: 1 / -1; }
 
+/* FAQ */
+.faq { display: grid; gap: 8px; max-width: 760px; }
+.faq h2 { margin-bottom: 4px; }
+.faq details { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.faq summary { font-weight: 700; cursor: pointer; }
+.faq summary:focus-visible { outline: 2px solid var(--frame); outline-offset: 2px; }
+.faq details[open] summary { margin-bottom: 8px; }
+.faq p, .faq ol { margin: 0 0 8px; color: var(--ink); }
+.faq ol { padding-left: 1.4em; }
+.faq a, .hint a { color: var(--accent); }
+
 /* light table (add poses) */
 .table { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 14px; }
 .table-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: baseline; }
@@ -143,6 +154,13 @@ header { display: grid; gap: 6px; }
 
   <section class="filters" aria-label="篩選">
     <div class="row">
+      <div class="seg" role="group" aria-label="範本分類" id="setSeg">
+        <button type="button" data-k="ready">完整範本 <span class="n" id="n-ready"></span></button>
+        <button type="button" data-k="todo">待補線條人 <span class="n" id="n-todo"></span></button>
+      </div>
+    </div>
+    <p class="hint" id="todoHint" hidden>這些範本的人太小、被別人擋住，或只拍到臉和手，還沒有線條人。在練習模式按「修正線條人」補上之後，就會移到「完整範本」。</p>
+    <div class="row">
       <div class="seg" role="group" aria-label="性別">
         <button type="button" data-g="all" aria-pressed="true">全部 <span class="n" id="n-all"></span></button>
         <button type="button" data-g="female" aria-pressed="false">女生 <span class="n" id="n-female"></span></button>
@@ -170,11 +188,44 @@ header { display: grid; gap: 6px; }
 
   <section aria-label="姿勢範本"><div id="grid" class="grid"></div></section>
 
+  <section class="faq" aria-labelledby="faqTitle" id="faq">
+    <h2 id="faqTitle">常見問題</h2>
+    <details>
+      <summary>線條人畫錯了，怎麼回報？</summary>
+      <ol>
+        <li>點那張範本進入練習模式，按下方的「修正線條人」。</li>
+        <li>把黃色的關節點拖到正確位置。看不到的關節：先點一下那個點，再按「隱藏這個點」。</li>
+        <li>想補充的話，在「哪裡畫錯？」欄位寫一句。</li>
+        <li>按「送出修正到 GitHub」，會打開一張已經填好座標的 GitHub issue，按「Submit new issue」就送出了（需要 GitHub 帳號）。</li>
+      </ol>
+      <p>送出前，修正會先存在你的瀏覽器，馬上就看得到改好的樣子。維護者收到 issue 之後會把它收進資料庫，所有人都會看到。</p>
+    </details>
+    <details>
+      <summary>「待補線條人」是什麼？</summary>
+      <p>線條人是用姿勢辨識模型算出來的。有些範本算不出來或算不準：人在照片裡太小、被別人擋住，或只拍到臉和手。這些範本先放在「待補線條人」，照片還是可以看、可以練習。</p>
+      <p>你也可以幫忙補：照上面「怎麼回報」的步驟，在練習模式按「修正線條人」，會先放一個預設的線條人，把點拖到對的位置再送出就好。</p>
+    </details>
+    <details>
+      <summary>相機對照怎麼用？分數怎麼算？</summary>
+      <p>在練習模式按「相機對照」，允許瀏覽器使用相機。畫面左邊是範本，右邊是你，你身上會畫出即時的線條人。</p>
+      <p>分數只比較每段手腳和身體的方向，不管站在哪裡、離鏡頭多遠。照著擺或像照鏡子一樣擺都算。80% 以上會顯示「對上了！」。綠色的線是對上的部位，黃色是接近，紅色是要調整的部位。勾選「對上自動下一個」，對上並維持約 1 秒就會換下一個。</p>
+      <p>讓上半身和手臂完整入鏡，分數會比較準。只有「完整範本」可以比對，「待補線條人」的範本要先補上線條人。</p>
+    </details>
+    <details>
+      <summary>鏡頭畫面會被上傳嗎？</summary>
+      <p>不會。姿勢辨識在你的手機或電腦上執行，畫面不會離開你的裝置。第一次使用要下載約 15 MB 的辨識模型。</p>
+    </details>
+    <details>
+      <summary>可以加入自己的照片嗎？</summary>
+      <p>可以。用下面的「新增範本」載入照片、框出每個人，範本只會存在你自己的瀏覽器。想收進大家都看得到的資料庫，按「複製資料」，再到 <a href="https://github.com/mshmwr/pose-reference/issues/new" target="_blank" rel="noopener">GitHub 開一張 issue</a>，貼上資料並附上照片。</p>
+    </details>
+  </section>
+
   <section class="table" aria-label="新增範本" id="add">
     <div class="table-head">
       <div style="display:grid;gap:2px">
         <h2>新增範本</h2>
-        <p class="hint">載入照片、框出每個人，馬上就會出現在上面的資料庫（只存在這個瀏覽器）。要永久收進資料庫，按「複製資料」把內容連同照片傳給 Claude。</p>
+        <p class="hint">載入照片、框出每個人，馬上就會出現在上面的資料庫（只存在這個瀏覽器）。要永久收進資料庫，按「複製資料」，再到 <a href="https://github.com/mshmwr/pose-reference/issues/new" target="_blank" rel="noopener">GitHub 開一張 issue</a> 貼上，並附上照片。</p>
       </div>
       <div class="row">
         <label class="btn" for="file">載入照片</label>
@@ -310,7 +361,8 @@ header { display: grid; gap: 6px; }
   const saveLocal = () => { try { idb.transaction("kv", "readwrite").objectStore("kv").put(local, "local"); } catch {} };
 
   // ---------- filters ----------
-  const F = Object.assign({ gender: "all", tag: "", src: "", skel: "over" }, LS.get("pose-filters", {}));
+  const F = Object.assign({ set: "ready", gender: "all", tag: "", src: "", skel: "over" }, LS.get("pose-filters", {}));
+  document.querySelectorAll("#setSeg button").forEach((b) => b.addEventListener("click", () => { F.set = b.dataset.k; LS.set("pose-filters", F); renderAll(); }));
   function renderSkelSeg() {
     document.querySelectorAll("#skelSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === F.skel)));
     $("pSkel").textContent = { off: "線條人：關", over: "線條人：疊加", only: "線條人：只看線條" }[F.skel];
@@ -318,17 +370,23 @@ header { display: grid; gap: 6px; }
   }
   function setSkel(s) { F.skel = s; LS.set("pose-filters", F); renderSkelSeg(); renderGrid(); if (!$("practice").hidden) showP(); }
   document.querySelectorAll("#skelSeg button").forEach((b) => b.addEventListener("click", () => setSkel(b.dataset.s)));
+  const inSet = (p) => (F.set === "todo") === !kpOf(p);
   function filtered() {
-    return allPoses().filter((p) =>
+    return allPoses().filter((p) => inSet(p) &&
       (F.gender === "all" || p.gender === F.gender) &&
       (!F.tag || (p.tags || []).includes(F.tag)) &&
       (!F.src || p.photo === F.src));
   }
   function renderFilters() {
     const poses = allPoses();
-    $("n-all").textContent = poses.length;
-    $("n-female").textContent = poses.filter((p) => p.gender === "female").length;
-    $("n-male").textContent = poses.filter((p) => p.gender === "male").length;
+    $("n-ready").textContent = poses.filter((p) => kpOf(p)).length;
+    $("n-todo").textContent = poses.filter((p) => !kpOf(p)).length;
+    document.querySelectorAll("#setSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === F.set)));
+    $("todoHint").hidden = F.set !== "todo";
+    const inThisSet = poses.filter(inSet);
+    $("n-all").textContent = inThisSet.length;
+    $("n-female").textContent = inThisSet.filter((p) => p.gender === "female").length;
+    $("n-male").textContent = inThisSet.filter((p) => p.gender === "male").length;
     document.querySelectorAll(".seg button[data-g]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === F.gender)));
     const tr = $("tagRow"); tr.innerHTML = "";
     ["", ...TAGS].forEach((t) => {
@@ -419,7 +477,7 @@ header { display: grid; gap: 6px; }
     if (!kpOf(p)) toast("這格原本沒有線條人，先放了一個預設的，把點拖到對的位置就好");
     renderEditBar(); showP();
   }
-  function endEdit() { edit = null; renderEditBar(); showP(); renderGrid(); }
+  function endEdit() { edit = null; renderEditBar(); showP(); renderAll(); }
   function canvasToPhoto(e) {
     const xf = pc._xf, r = pc.getBoundingClientRect();
     let cx = e.clientX - r.left; if (pc.classList.contains("mirror")) cx = r.width - cx;
@@ -441,26 +499,27 @@ header { display: grid; gap: 6px; }
   pc.addEventListener("pointermove", (e) => {
     if (dragJ == null) return;
     const q = canvasToPhoto(e), p = edit.kp[dragJ];
-    p[0] = Math.round(q.x); p[1] = Math.round(q.y); if (p[2] < SEEN) p[2] = .9;
+    p[0] = Math.round(q.x); p[1] = Math.round(q.y); if (p[2] < SEEN) p[2] = .9; edit.dirty = true;
     showP();
   });
   const endDragJ = () => { if (dragJ != null) { dragJ = null; renderEditBar(); } };
   pc.addEventListener("pointerup", endDragJ);
   pc.addEventListener("pointercancel", endDragJ);
-  $("fixToggle").addEventListener("click", () => { if (!edit || edit.sel == null) return; const p = edit.kp[edit.sel]; p[2] = p[2] >= SEEN ? 0 : .9; renderEditBar(); showP(); });
+  $("fixToggle").addEventListener("click", () => { if (!edit || edit.sel == null) return; const p = edit.kp[edit.sel]; p[2] = p[2] >= SEEN ? 0 : .9; edit.dirty = true; renderEditBar(); showP(); });
   $("fixNote").addEventListener("input", () => { if (edit) $("fixSend").href = fixLink(); });
   $("fixSend").addEventListener("click", () => {
     if (!edit) return;
     $("fixSend").href = fixLink();
     fixes[edit.id] = edit.kp.map((q) => q.slice()); LS.set("kp-fixes", fixes);
-    toast("已開啟 GitHub 回報頁，按「Submit new issue」送出後 Claude 就能套用");
+    toast("已開啟 GitHub 回報頁，按「Submit new issue」送出就完成了");
   });
   $("fixReset").addEventListener("click", () => {
     if (!edit) return; delete fixes[edit.id]; LS.set("kp-fixes", fixes);
     const p = pList[pIdx]; edit.kp = (p.kp || templateKp(p.box)).map((q) => q.slice()); edit.sel = null;
     renderEditBar(); showP(); toast("已還原成資料庫裡的線條人");
   });
-  $("fixDone").addEventListener("click", () => { if (edit) { fixes[edit.id] = edit.kp.map((q) => q.slice()); LS.set("kp-fixes", fixes); } endEdit(); });
+  // an untouched template is not a fix: keep the pose under 待補線條人
+  $("fixDone").addEventListener("click", () => { if (edit && edit.dirty) { fixes[edit.id] = edit.kp.map((q) => q.slice()); LS.set("kp-fixes", fixes); } endEdit(); });
 
   // kp order: nose, L ear, R ear, L/R shoulder, L/R elbow, L/R wrist, L/R hip, L/R knee, L/R ankle; each [x, y, visibility] in photo px
   const BONES = [[3, 4], [3, 5], [5, 7], [4, 6], [6, 8], [3, 9], [4, 10], [9, 10], [9, 11], [11, 13], [10, 12], [12, 14]];
@@ -501,6 +560,7 @@ header { display: grid; gap: 6px; }
     if (!list.length) {
       const msg = F.gender === "male" && !allPoses().some((p) => p.gender === "male")
         ? "還沒有男生範本。到下面「新增範本」載入一張男生團體照，框出每個人就會出現在這裡。"
+        : F.set === "todo" && !allPoses().some((p) => !kpOf(p)) ? "所有範本都有線條人了。"
         : "沒有符合條件的姿勢，換個類型或來源試試。";
       grid.innerHTML = `<div class="empty">${msg}</div>`;
       return;
@@ -658,7 +718,7 @@ header { display: grid; gap: 6px; }
     };
     const text = JSON.stringify(out, null, 2), box = $("exportBox");
     box.value = text; box.hidden = false;
-    const done = () => toast("已複製。把這段資料和照片一起傳給 Claude 就能收進資料庫");
+    const done = () => toast("已複製。到 GitHub 開一張 issue 貼上，並附上照片");
     try { navigator.clipboard.writeText(text).then(done, () => { box.select(); toast("請手動複製下面的資料"); }); }
     catch { box.select(); toast("請手動複製下面的資料"); }
   });
@@ -738,7 +798,7 @@ header { display: grid; gap: 6px; }
       cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     } catch (err) {
       cam.stream = null;
-      camMsg(`沒辦法開相機（${esc(err?.name || err)}）。請確認瀏覽器允許這個網頁使用相機。Claude 預覽裡不能用相機，請改開 <a href="https://mshmwr.github.io/pose-reference/" target="_blank" rel="noopener">GitHub Pages 版</a>。`);
+      camMsg(`沒辦法開相機（${esc(err?.name || err)}）。請確認瀏覽器允許這個網頁使用相機，並且是用 https 網址打開。`);
       return;
     }
     const v = $("camVideo"); v.srcObject = cam.stream; await v.play().catch(() => {});
