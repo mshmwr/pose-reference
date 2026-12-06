@@ -140,7 +140,14 @@ header { display: grid; gap: 6px; }
     </div>
     <div class="row" id="tagRow" role="group" aria-label="類型"></div>
     <div class="row" style="justify-content:space-between">
-      <span class="count" id="count"></span>
+      <div class="row">
+        <span class="count" id="count"></span>
+        <div class="seg" role="group" aria-label="線條人" id="skelSeg">
+          <button type="button" data-s="off">照片</button>
+          <button type="button" data-s="over">疊線條人</button>
+          <button type="button" data-s="only">只看線條</button>
+        </div>
+      </div>
       <div class="row">
         <button class="btn" id="shuffleBtn">隨機一個</button>
         <button class="btn primary" id="practiceBtn">開始練習</button>
@@ -207,6 +214,7 @@ header { display: grid; gap: 6px; }
       <button class="btn" id="pNext">下一個 →</button>
       <button class="btn" id="pRand">隨機</button>
       <button class="btn" id="pMirror" title="左右翻轉，像照鏡子一樣比較好模仿">鏡像</button>
+      <button class="btn" id="pSkel" title="切換：照片 → 疊線條人 → 只看線條">線條人</button>
       <label for="pInterval" class="pcount">自動換</label>
       <select id="pInterval">
         <option value="0">關閉</option>
@@ -268,7 +276,14 @@ header { display: grid; gap: 6px; }
   const saveLocal = () => { try { idb.transaction("kv", "readwrite").objectStore("kv").put(local, "local"); } catch {} };
 
   // ---------- filters ----------
-  const F = Object.assign({ gender: "all", tag: "", src: "" }, LS.get("pose-filters", {}));
+  const F = Object.assign({ gender: "all", tag: "", src: "", skel: "over" }, LS.get("pose-filters", {}));
+  function renderSkelSeg() {
+    document.querySelectorAll("#skelSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === F.skel)));
+    $("pSkel").textContent = { off: "線條人：關", over: "線條人：疊加", only: "線條人：只看線條" }[F.skel];
+    $("pSkel").classList.toggle("on", F.skel !== "off");
+  }
+  function setSkel(s) { F.skel = s; LS.set("pose-filters", F); renderSkelSeg(); renderGrid(); if (!$("practice").hidden) showP(); }
+  document.querySelectorAll("#skelSeg button").forEach((b) => b.addEventListener("click", () => setSkel(b.dataset.s)));
   function filtered() {
     return allPoses().filter((p) =>
       (F.gender === "all" || p.gender === F.gender) &&
@@ -280,7 +295,7 @@ header { display: grid; gap: 6px; }
     $("n-all").textContent = poses.length;
     $("n-female").textContent = poses.filter((p) => p.gender === "female").length;
     $("n-male").textContent = poses.filter((p) => p.gender === "male").length;
-    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === F.gender)));
+    document.querySelectorAll(".seg button[data-g]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === F.gender)));
     const tr = $("tagRow"); tr.innerHTML = "";
     ["", ...TAGS].forEach((t) => {
       const b = document.createElement("button");
@@ -294,7 +309,7 @@ header { display: grid; gap: 6px; }
     sel.innerHTML = '<option value="">全部照片</option>' + photos.map((p) => `<option value="${esc(p.id)}">${esc(p.title || "未命名照片")}${p.local ? "（我的）" : ""}</option>`).join("");
     sel.value = F.src;
   }
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { F.gender = b.dataset.g; LS.set("pose-filters", F); renderAll(); }));
+  document.querySelectorAll(".seg button[data-g]").forEach((b) => b.addEventListener("click", () => { F.gender = b.dataset.g; LS.set("pose-filters", F); renderAll(); }));
   $("srcFilter").addEventListener("change", (e) => { F.src = e.target.value; LS.set("pose-filters", F); renderAll(); });
 
   // ---------- drawing a crop ----------
@@ -308,8 +323,47 @@ header { display: grid; gap: 6px; }
     const kx = im.naturalWidth / photo.w, ky = im.naturalHeight / photo.h;
     const [x0, y0, x1, y1] = pose.box, sw = (x1 - x0) * kx, sh = (y1 - y0) * ky;
     const k = Math.min(W / sw, H / sh), dw = sw * k, dh = sh * k;
+    const ox = (W - dw) / 2, oy = (H - dh) / 2;
+    const mode = pose.kp ? F.skel : "off";
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(im, x0 * kx, y0 * ky, sw, sh, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    if (mode !== "only") ctx.drawImage(im, x0 * kx, y0 * ky, sw, sh, ox, oy, dw, dh);
+    if (mode === "off") {
+      if (F.skel !== "off") badge(ctx, W, H, dpr, "這格沒有線條人");
+      return;
+    }
+    if (mode === "over") { ctx.fillStyle = "rgba(20,14,26,.35)"; ctx.fillRect(ox, oy, dw, dh); }
+    // photo px -> canvas px
+    drawSkeleton(ctx, pose.kp, (p) => [ox + (p[0] - x0) * kx * k, oy + (p[1] - y0) * ky * k], Math.max(2.5 * dpr, Math.min(dw, dh) / 70));
+  }
+
+  // kp order: nose, L ear, R ear, L/R shoulder, L/R elbow, L/R wrist, L/R hip, L/R knee, L/R ankle; each [x, y, visibility] in photo px
+  const BONES = [[3, 4], [3, 5], [5, 7], [4, 6], [6, 8], [3, 9], [4, 10], [9, 10], [9, 11], [11, 13], [10, 12], [12, 14]];
+  const SEEN = 0.3;
+  function drawSkeleton(ctx, kp, T, lw) {
+    const ok = (i) => kp[i] && kp[i][2] >= SEEN;
+    const segs = BONES.filter(([a, b]) => ok(a) && ok(b)).map(([a, b]) => [T(kp[a]), T(kp[b])]);
+    let head = null;
+    if (ok(3) && ok(4)) {
+      const [ls, rs] = [T(kp[3]), T(kp[4])], neck = [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2];
+      const ears = ok(1) && ok(2) ? Math.hypot(...[0, 1].map((j) => T(kp[1])[j] - T(kp[2])[j])) : 0;
+      const r = Math.max(ears * 0.75, Math.hypot(ls[0] - rs[0], ls[1] - rs[1]) * 0.3, lw * 2);
+      if (ok(0)) { head = [...T(kp[0]), r]; segs.push([neck, [head[0], head[1] + r * 0.9]]); }
+    } else if (ok(0)) head = [...T(kp[0]), lw * 4];
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    // dark outline first so the yellow reads on light and dark photos
+    for (const [w, c] of [[lw + 3, "rgba(20,14,26,.85)"], [lw, "#f2c45a"]]) {
+      ctx.lineWidth = w; ctx.strokeStyle = c;
+      for (const [a, b] of segs) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+      if (head) { ctx.beginPath(); ctx.arc(head[0], head[1], head[2], 0, Math.PI * 2); ctx.stroke(); }
+    }
+    ctx.fillStyle = "#f2c45a";
+    for (const i of [5, 6, 7, 8, 11, 12, 13, 14]) if (ok(i)) { const [x, y] = T(kp[i]); ctx.beginPath(); ctx.arc(x, y, lw * 0.9, 0, Math.PI * 2); ctx.fill(); }
+  }
+  function badge(ctx, W, H, dpr, text) {
+    ctx.font = `500 ${12 * dpr}px "Zen Kaku Gothic New", sans-serif`;
+    const w = ctx.measureText(text).width + 12 * dpr, h = 20 * dpr;
+    ctx.fillStyle = "rgba(20,14,26,.75)"; ctx.fillRect(W - w - 6 * dpr, H - h - 6 * dpr, w, h);
+    ctx.fillStyle = "#f3edf6"; ctx.textBaseline = "middle"; ctx.fillText(text, W - w, H - h / 2 - 6 * dpr);
   }
 
   // ---------- sheet ----------
@@ -532,6 +586,7 @@ header { display: grid; gap: 6px; }
   $("pNext").addEventListener("click", () => step(1));
   $("pRand").addEventListener("click", rand);
   $("pClose").addEventListener("click", closePractice);
+  $("pSkel").addEventListener("click", () => setSkel({ off: "over", over: "only", only: "off" }[F.skel]));
   $("pMirror").addEventListener("click", (e) => { const on = pc.classList.toggle("mirror"); e.currentTarget.classList.toggle("on", on); });
   $("pCountdown").addEventListener("click", () => {
     const bc = $("bigCount"); let n = 3; bc.hidden = false; bc.textContent = n;
@@ -554,6 +609,7 @@ header { display: grid; gap: 6px; }
   }
 
   // ---------- boot ----------
+  renderSkelSeg();
   renderAll();
   Promise.all([
     fetch("poses.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
